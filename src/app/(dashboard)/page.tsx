@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import DashboardNavbar from "@/modules/dashboard/ui/components/DashboardNavbar";
 import HomeView from "@/modules/home/ui/views/HomeView";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -12,7 +13,12 @@ const Page = async () => {
     redirect('/sign-in');
   }
 
-  return <HomeView />;
+  return(
+     <>
+   <DashboardNavbar/>
+  <HomeView />
+  </>)
+   
 };
 
 export default Page;

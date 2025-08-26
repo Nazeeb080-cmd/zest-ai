@@ -1,7 +1,18 @@
 import { authClient } from "@/lib/auth-client";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
-import { redirect } from "next/navigation";
 import { useRouter } from "next/navigation";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Button } from "@/components/ui/button";
+import {
+    Drawer,
+    DrawerClose,
+    DrawerContent,
+    DrawerDescription,
+    DrawerFooter,
+    DrawerHeader,
+    DrawerTitle,
+    DrawerTrigger
+} from "@/components/ui/drawer";
 
 import {
   DropdownMenuTrigger,
@@ -28,13 +39,55 @@ const DashboardUserButton = () => {
 
         
     }
+    const isMobile=useIsMobile()
   const { data, isPending } = authClient.useSession();
   if (isPending || !data?.user) {
     return null;
   }
+  if(isMobile){
+    return (
+        <Drawer>
+            <DrawerTrigger className="rounded-lg border border-border/10 p-3 w-full flex items-center gap-x-2 justify-between bg-white/5 hover:bg-white/10 overflow-hidden">
+            {data?.user.image ? (
+          <Avatar>
+            <AvatarImage src={data.user.image} />
+          </Avatar>
+        ) : (
+          <GeneratedAvatar
+            seed={data.user.name}
+            variant="initials"
+            className="size-9 mr-3"
+          />
+        )}
+        <div className="flex flex-col gap-0.5 text-left overflow-hidden flex-1 min-w-0">
+          <p className="text-xs truncate w-full">{data.user.name}</p>
+          <p className="text-xs truncate w-full">{data.user.email}</p>
+        </div>
+        <ChevronDownIcon className="size-4 shrink-0" />
+        <DrawerContent>
+         <DrawerHeader className="flex flex-col gap-1 shadow-xl text-black bg-[#06C13D]/10 rounded-lg border border-border p-2 overflow-hidden mt-2 ml-4 mr-4">
+            <DrawerTitle>{data.user.name}</DrawerTitle>
+            <DrawerDescription>{data.user.email}</DrawerDescription>
+         </DrawerHeader>
+         <DrawerFooter>
+            <Button variant={"outline"} onClick={()=>{}}>
+            <CreditCardIcon/>
+            Billing
+            </Button>
+            <Button variant={"outline"} onClick={()=>{}}>
+            <LogOutIcon onClick={()=>{logoutHandler}}/>
+           Logout
+            </Button>
+         </DrawerFooter>
+        </DrawerContent>  
+ 
+            </DrawerTrigger>
+        </Drawer>
+    )
+  }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="rounded-lg border border-border/10 p-3 w-full flex items-center justify-between bg-white/5 hover:bg-white/10 overflow-hidden">
+      <DropdownMenuTrigger className="rounded-lg border border-border/10 p-3 w-full flex items-center gap-x-2 justify-between bg-white/5 hover:bg-white/10 overflow-hidden">
         {data?.user.image ? (
           <Avatar>
             <AvatarImage src={data.user.image} />

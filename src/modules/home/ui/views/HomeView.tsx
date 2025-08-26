@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { redirect } from "next/navigation";
 
+
 const HomeView = () => {
   const signoutHandler=async()=>{
     await authClient.signOut({
@@ -12,10 +13,10 @@ const HomeView = () => {
         }
       } 
     })
-  }
+  };
   return (
     <div>
-      HomeView
+      <h1>Home view</h1>
       <div>
         <Button className="bg-sidebar-primary" onClick={signoutHandler}>Sign out</Button>
       </div>

@@ -1,4 +1,5 @@
 import { pgTable, text, timestamp,boolean } from 'drizzle-orm/pg-core';
+import { nanoid } from "nanoid";
 
 
 export const user = pgTable("user", {
@@ -63,4 +64,12 @@ export const verification = pgTable("verification", {
     () => /* @__PURE__ */ new Date(),
   ),
 });
+
+export const agents=pgTable("agents",{
+  id:text("id").primaryKey().$defaultFn(()=>nanoid()),
+  name:text("name").notNull(),
+  useId:text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  createdAt:timestamp("created_at").notNull().defaultNow(),
+  updatedAt:timestamp("updated_at").notNull().defaultNow()
+})
 
