@@ -3,6 +3,7 @@ import { useTRPC } from '@/trpc/client';
 import{ useSuspenseQuery } from '@tanstack/react-query';
 import LoadingState from '@/components/loadingState';
 import ErrorState from '@/components/errorState';
+import AgentsListHeader from '@/modules/agents/ui/components/AgentsListHeader';
 
 
 
@@ -12,7 +13,7 @@ const agents = () => {
   if(data){
     return (
      <div>
-      <h1>Agents</h1>
+    <AgentsListHeader/>
       <ul>
         {data.map((agent)=>{
           return <li key={agent.id}>{agent.name}</li>
