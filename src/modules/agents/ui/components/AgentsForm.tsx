@@ -4,13 +4,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTRPC } from '@/trpc/client';
 import { useForm } from 'react-hook-form';
 import { agentsInputSchema } from "@/modules/agents/schema";
-import z from 'zod';
+import { z } from 'zod';
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { zodResolver } from '@hookform/resolvers/zod';
 import GeneratedAvatar from '@/components/GeneratedAvatar';
 import { Input } from "@/components/ui/input";
 import { Button } from '@/components/ui/button';
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from 'sonner';
 
 
@@ -28,10 +27,20 @@ const AgentsForm = ({ onSuccess, onCancel,initialValues }: Props) => {
     const queryClient = useQueryClient();
     const createAgent = useMutation(trpc.agents.create.mutationOptions({
         onSuccess: async() =>{
-           await queryClient.invalidateQueries(trpc.agents.getMany.queryOptions());
+           await queryClient.invalidateQueries(trpc.agents.getMany.queryOptions({}));
             if(initialValues?.id){
                 trpc.agents.getOne.queryOptions({id:initialValues.id})
             }
+            onSuccess?.();
+        },
+        onError: (error) => {
+          toast.error(error.message)
+            
+        }
+    }));
+    const updateAgent = useMutation(trpc.agents.update.mutationOptions({
+        onSuccess: async() =>{
+           await queryClient.invalidateQueries(trpc.agents.getMany.queryOptions({}));
             onSuccess?.();
         },
         onError: (error) => {
@@ -47,11 +56,11 @@ const AgentsForm = ({ onSuccess, onCancel,initialValues }: Props) => {
        },
     });
     const isEdit=!!initialValues?.id;
-    const isPending=createAgent.isPending;
+    const isPending=createAgent.isPending || updateAgent.isPending;
 
     const onsubmit=(values:z.infer<typeof agentsInputSchema>)=>{
         if(isEdit){
-            console.log("TODO: update agent")
+          updateAgent.mutate({...values, id:initialValues.id})
         }
         else{
             createAgent.mutate(values)

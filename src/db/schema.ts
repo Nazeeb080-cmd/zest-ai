@@ -1,6 +1,6 @@
 import { pgTable, text, timestamp,boolean } from 'drizzle-orm/pg-core';
 import { nanoid } from "nanoid";
-
+import {pgEnum} from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -65,12 +65,37 @@ export const verification = pgTable("verification", {
   ),
 });
 
+export const meetingStatus=pgEnum("meeting_status",[
+  "upcoming",
+  "active",
+  "completed",
+  "cancelled",
+  "processing",
+
+])
 
 export const agents=pgTable("agents",{
   id:text("id").primaryKey().$defaultFn(()=>nanoid()),
   name:text("name").notNull(),
   instructions:text("instructions").notNull(),
   userId:text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  createdAt:timestamp("created_at").notNull().defaultNow(),
+  updatedAt:timestamp("updated_at").notNull().defaultNow()
+})
+export const meetings=pgTable("meetings",{
+  id:text("id").primaryKey().$defaultFn(()=>nanoid()),
+  name:text("name").notNull(),
+  instructions:text("instructions").notNull(),
+  userId:text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  agentId:text("agent_id").notNull().references(()=>
+    agents.id, {onDelete:"cascade"}
+  ),
+  status:meetingStatus("status").notNull().default("upcoming"),
+  startAt:timestamp("start_at"),
+  endAt:timestamp("end_at"),
+  transcriptUrl:text("transcript_url"),
+  recordingUrl:text("recording_url"),
+  summary:text("summary"),
   createdAt:timestamp("created_at").notNull().defaultNow(),
   updatedAt:timestamp("updated_at").notNull().defaultNow()
 })

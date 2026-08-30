@@ -5,20 +5,20 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 const Page = async () => {
-  const session =  auth.api.getSession({
+  const session = await auth.api.getSession({
     headers: await headers()
   });
-  
+
   if (!session) {
     redirect('/sign-in');
   }
 
-  return(
-     <>
-   <DashboardNavbar/>
-  <HomeView />
-  </>)
-   
+  return (
+    <>
+      <DashboardNavbar />
+      <HomeView />
+    </>
+  );
 };
 
 export default Page;

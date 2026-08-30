@@ -29,11 +29,11 @@ const ResponsiveDialog = ({title,description,children,open,onOpenChange}:props) 
     )
    }
 return(
-    <Dialog>
+    <Dialog open={open} onOpenChange={onOpenChange}>
 <DialogContent>
     <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>    
+        <DialogDescription>{description}</DialogDescription>
     </DialogHeader>
     <div className='p-4'>
         {children}

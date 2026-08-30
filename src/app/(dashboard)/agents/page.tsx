@@ -3,13 +3,19 @@ import AgentsView from "@/modules/agents/ui/views/agents-view";
 import DashboardNavbar from "@/modules/dashboard/ui/components/DashboardNavbar";
 import { getQueryClient, trpc } from "@/trpc/server";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import AgentLoadingState from "@/modules/agents/ui/views/agents-view";
 import {ErrorBoundary} from "react-error-boundary";
-import { ErrorStateBoundary } from "@/modules/agents/ui/views/agents-view";
+import { AgentLoadingState, ErrorStateBoundary } from "@/modules/agents/ui/views/agents-view";
+import { SearchParams } from "nuqs";
+import { loadSearchParams } from "@/modules/agents/params";
 
-const page = async () => {
+interface Props {
+  searchParams: Promise<SearchParams>; 
+}
+
+const page = async ({ searchParams }: Props) => {
+  const filters= await loadSearchParams(searchParams)
   const queryClient = getQueryClient();
-  void queryClient.prefetchQuery(trpc.agents.getMany.queryOptions());
+  void queryClient.prefetchQuery(trpc.agents.getMany.queryOptions({...filters}));
   return (
     <>
       <DashboardNavbar />
