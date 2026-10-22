@@ -52,13 +52,17 @@ useEffect(() => {
   setCall(_call)
 
   return () => {
-  if(_call.state.callingState!==CallingState.LEFT){
-    _call.leave();
-    _call.endCall();
-    setCall(undefined)
-  }
-  }
-}, [client,meetingId])
+    // This effect can be cleaned up during React Strict Mode remounts or when
+    // the call/client changes. Leave our participant session, but never end
+    // the shared meeting from effect cleanup.
+    if (_call.state.callingState !== CallingState.LEFT) {
+      void _call.leave().catch((error) => {
+        console.error("Failed to leave Stream call during cleanup:", error);
+      });
+    }
+    setCall(undefined);
+  };
+}, [client, meetingId])
 
 if(!client || !call){
   return(
@@ -68,10 +72,12 @@ if(!client || !call){
   )
 }
 return(
-  <StreamVideo client={client}>
-    <StreamCall call={call}>
-   <CallUi meetingName={meetingName}/>
-    </StreamCall>
-  </StreamVideo>
+  <div className="h-dvh min-h-[360px] w-full overflow-hidden bg-black">
+    <StreamVideo client={client}>
+      <StreamCall call={call}>
+        <CallUi meetingName={meetingName}/>
+      </StreamCall>
+    </StreamVideo>
+  </div>
 )
 }

@@ -1,4 +1,4 @@
-import {useState,useEffect} from "react"
+import { useState, useEffect } from "react"
 import { useMutation } from "@tanstack/react-query"
 import type {Channel as StreamChannel} from "stream-chat"
 import { useTRPC } from "@/trpc/client"
@@ -9,11 +9,10 @@ import {
     Channel,
     MessageInput,
     MessageList,
-    Thread,
     Window,
 } from "stream-chat-react";
 import LoadingState from "@/components/loadingState";
-import { GenerateAvatarUri } from '../../../../../lib/avatar';
+import { Sparkles } from "lucide-react";
 
 interface ChatUIProps{
     meetingId: string;
@@ -38,11 +37,19 @@ const chatClient = useCreateChatClient({
 })
 useEffect(()=>{
     if(!chatClient) return 
-    const channel = chatClient.channel("messaging",meetingId,{
-        members:[userId],
+    let cancelled = false;
+    const nextChannel = chatClient.channel("messaging", meetingId, {
+        members: [userId],
     });
-    setChannel(channel);
-},[chatClient,meetingId,userId,meetingName])
+    void nextChannel.watch().then(() => {
+        if (!cancelled) setChannel(nextChannel);
+    }).catch((error) => {
+        console.error("Failed to connect to meeting chat:", error);
+    });
+    return () => {
+        cancelled = true;
+    };
+},[chatClient,meetingId,userId])
 
 if(!chatClient){
     return(
@@ -50,16 +57,32 @@ if(!chatClient){
     )
 }
 return(
-    <div className="bg-white rounded-lg border overflow-hidden">
-       <Chat client= {chatClient}>
-         <Channel channel={channel}>
-            <Window>
-                <div className="flex-1 overflow-y-auto max-h-[calc(100vh-23rem)] border-b">
-                    <MessageList/>
-                </div>
-            </Window>
-         </Channel>
-       </Chat>
-    </div>
+    <section className="ai-chat-shell overflow-hidden rounded-2xl border bg-card shadow-sm" aria-label="Ask AI about this meeting">
+       <header className="flex items-center justify-between gap-4 border-b px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <Sparkles className="size-5" aria-hidden="true" />
+             </span>
+             <div className="min-w-0">
+                <h2 className="truncate text-sm font-semibold">Meeting assistant</h2>
+                <p className="truncate text-xs text-muted-foreground">Ask questions about {meetingName}</p>
+             </div>
+          </div>
+          <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground sm:inline-flex">
+             <span className="size-1.5 rounded-full bg-emerald-500" />
+             Context ready
+          </span>
+       </header>
+       <div className="ai-chat-conversation">
+          <Chat client={chatClient}>
+             <Channel channel={channel}>
+                <Window>
+                   <MessageList />
+                   <MessageInput focus />
+                </Window>
+             </Channel>
+          </Chat>
+       </div>
+    </section>
 )
 }

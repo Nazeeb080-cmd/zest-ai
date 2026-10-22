@@ -1,13 +1,11 @@
 interface Props {
-    children:React.ReactNode;
+  children: React.ReactNode;
 }
 
-const Layout=({children}:Props)=>{
-return(
-    <div className="h-screen bg-black">
-{children}
-    </div>
-)
+export default function CallLayout({ children }: Props) {
+  return (
+    <main className="fixed inset-0 z-50 h-dvh min-h-[360px] w-screen overflow-hidden bg-black">
+      {children}
+    </main>
+  );
 }
-
-export default Layout;

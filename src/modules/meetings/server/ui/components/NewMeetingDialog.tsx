@@ -18,10 +18,11 @@ import { DialogDescription, DialogTitle } from "@radix-ui/react-dialog";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialAgentId?: string;
 }
 
 
-const NewMeetingDialog = ({ open, onOpenChange }: Props) => {
+const NewMeetingDialog = ({ open, onOpenChange, initialAgentId }: Props) => {
   const router=useRouter();
 
 
@@ -34,9 +35,9 @@ const NewMeetingDialog = ({ open, onOpenChange }: Props) => {
         <DrawerContent className="pl-4 pr-4 pt-2 pb-4" title="New Agent">
           <DrawerHeader>
             <DrawerTitle className="font-bold text-medium">New meeting</DrawerTitle>
-            <DrawerDescription className="text-muted-foreground">Create a new meeting</DrawerDescription>
+            <DrawerDescription className="text-muted-foreground">Set up a meeting with your selected agent.</DrawerDescription>
           </DrawerHeader>
-          <MeetingForm onSuccess={(id)=>{
+          <MeetingForm initialAgentId={initialAgentId} onSuccess={(id)=>{
         onOpenChange(false);
         router.push(`/meetings/${id}`)
       }} 
@@ -53,9 +54,9 @@ const NewMeetingDialog = ({ open, onOpenChange }: Props) => {
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="font-bold text-medium">New Meeting</DialogTitle>
-          <DialogDescription className="text-muted-foreground">Create a new agent</DialogDescription>
+          <DialogDescription className="text-muted-foreground">Set up a meeting with your selected agent.</DialogDescription>
         </DialogHeader>
-      <MeetingForm onSuccess={(id)=>{
+      <MeetingForm initialAgentId={initialAgentId} onSuccess={(id)=>{
         onOpenChange(false);
         router.push(`/meetings/${id}`)
       }} 

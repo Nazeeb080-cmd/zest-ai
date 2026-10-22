@@ -37,13 +37,12 @@ Example:
       model:openai({model:"gpt-4o",apiKey:process.env.OPENAI_API_KEY})
 })
 
-export const meetingProcessing=inngest.createFunction(
+export const meetingProcessing = inngest.createFunction(
     {
- id:"meetings/processing",
-},{
-    event:"meeting.processing"
-
-},async({event,step})=>{
+        id: "meetings/processing",
+        triggers: { event: "meeting.processing" },
+    },
+    async ({ event, step }) => {
 
 const response=await step.run("fetch-transcript",async()=>{
     return fetch(event.data.transcriptionUrl).then((res)=>res.text());

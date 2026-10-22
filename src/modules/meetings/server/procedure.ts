@@ -41,7 +41,20 @@ export const meetingsRouter = createTRPCRouter({
         if (!exisingMeeting.transcriptUrl) {
             return [];
         }
-        const transcript = await fetch(exisingMeeting.transcriptUrl).then((res) => res.text()).then((text) => JSONL.parse<streamTranscriptionItem>(text)).catch(() => { return [] })
+        let transcript: streamTranscriptionItem[];
+        try {
+            const response = await fetch(exisingMeeting.transcriptUrl);
+            if (!response.ok) {
+                throw new Error(`Transcript fetch failed with status ${response.status}`);
+            }
+            transcript = JSONL.parse<streamTranscriptionItem>(await response.text());
+        } catch (error) {
+            console.error("Failed to load meeting transcript:", error);
+            throw new TRPCError({
+                code: "INTERNAL_SERVER_ERROR",
+                message: "Could not load the meeting transcript. Please try again later.",
+            });
+        }
         const speakersId = [...new Set(transcript.map((item) => item.speaker_id))].filter((id): id is string => typeof id === "string");
         const userSpeakers = await db
             .select()
@@ -62,14 +75,13 @@ export const meetingsRouter = createTRPCRouter({
         const speakers = [...userSpeakers, ...agentSpeakers];
         const transcriptWithSpeakers = transcript.map((item) => {
             const speaker = speakers.find((speaker) => speaker.id === item.speaker_id)
-            if (!speaker) {
-                return {
-                    ...item, user: {
-                        name: "unknown",
-                        image: GenerateAvatarUri({ seed: "unknown", variant: "initials" }).toString(),
-                    }
-                }
-            }
+            return {
+                ...item,
+                user: {
+                    name: speaker?.name ?? "unknown",
+                    image: speaker?.image ?? GenerateAvatarUri({ seed: "unknown", variant: "initials" }).toString(),
+                },
+            };
         })
         return transcriptWithSpeakers;
     }),

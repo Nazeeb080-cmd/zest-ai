@@ -16,7 +16,7 @@ interface Props{
 export const Transcript=({meetingId}:Props)=>{
 
     const trpc=useTRPC()
-    const {data}=useQuery(trpc.meetings.getTranscript.queryOptions({id:meetingId}))
+    const { data, isPending, isError } = useQuery(trpc.meetings.getTranscript.queryOptions({ id: meetingId }))
     const [searchQuery,setSearchQuery]=useState("");
     const filteredData=(data??[]).filter((item)=>{
         return item?.text.toString().toLowerCase().includes(searchQuery.toLowerCase())
@@ -35,6 +35,16 @@ export const Transcript=({meetingId}:Props)=>{
                  
             </div>
             <ScrollArea className="flex flex-col gap-y-4">
+                {isPending && <p className="p-4 text-sm text-muted-foreground">Loading transcript...</p>}
+                {isError && <p role="alert" className="p-4 text-sm text-destructive">Could not load the transcript. Please try again.</p>}
+                {!isPending && !isError && data?.length === 0 && (
+                    <p className="p-4 text-sm text-muted-foreground">
+                        No transcript is available for this meeting yet. Check that call transcription is enabled and wait for the meeting to finish processing.
+                    </p>
+                )}
+                {!isPending && !isError && data && data.length > 0 && filteredData.length === 0 && (
+                    <p className="p-4 text-sm text-muted-foreground">No transcript lines match your search.</p>
+                )}
                 {
                 filteredData.map((item)=>{
                     return (

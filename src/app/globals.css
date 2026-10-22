@@ -126,3 +126,41 @@
     cursor:pointer;
   }
 }
+
+/* Give Stream's nested video layout a real height to fill on the call page. */
+.call-video-stage > .str-video__speaker-layout__wrapper,
+.call-video-stage .str-video__speaker-layout {
+  min-height: 0;
+  height: 100%;
+}
+
+/* Keep Stream Chat's message list and composer inside the Ask AI card. */
+.ai-chat-conversation {
+  height: clamp(420px, 62vh, 680px);
+  min-height: 0;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.ai-chat-conversation > .str-chat,
+.ai-chat-conversation .str-chat__main-panel,
+.ai-chat-conversation .str-chat__window {
+  height: 100%;
+  min-height: 0;
+}
+
+.ai-chat-conversation .str-chat__main-panel {
+  border: 0;
+}
+
+.ai-chat-conversation .str-chat__list {
+  min-height: 0;
+  background: transparent;
+}
+
+@media (max-height: 600px) {
+  .ai-chat-conversation {
+    height: 55vh;
+    min-height: 300px;
+  }
+}

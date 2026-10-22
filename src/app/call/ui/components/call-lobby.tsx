@@ -12,8 +12,10 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
 
-interface Props{
-    onJoin:()=>void;
+interface Props {
+    onJoin: () => void;
+    isJoining: boolean;
+    joinError?: string;
 }
  const disabledVideoPreview=()=>{
     const {data}=authClient.useSession()
@@ -44,7 +46,7 @@ interface Props{
     )
  }
 
-export const CallLobby=({onJoin}:Props)=>{ 
+export const CallLobby=({onJoin, isJoining, joinError}:Props)=>{ 
 
   const { useCameraState, useMicrophoneState } = useCallStateHooks();
   const { hasBrowserPermission: hasMicPermission } = useMicrophoneState();
@@ -68,6 +70,9 @@ export const CallLobby=({onJoin}:Props)=>{
                    <ToggleAudioPreviewButton/>
                    <ToggleVideoPreviewButton/>
                 </div>
+                {joinError && (
+                    <p role="alert" className="w-full text-sm text-destructive">{joinError}</p>
+                )}
                 <div className="flex justify-between items-center w-full">
                   <Button variant="ghost" size="sm" className="flex items-center justify-center">
                     <Link className="flex items-center justify-center" href="/meetings">
@@ -75,9 +80,9 @@ export const CallLobby=({onJoin}:Props)=>{
                        Cancel
                     </Link>
                   </Button>
-                  <Button onClick={onJoin} size="sm" disabled={!hasBrowserMediaPermission}>
+                  <Button onClick={onJoin} size="sm" disabled={!hasBrowserMediaPermission || isJoining}>
                     <LogInIcon className="w-4 h-4 mr-2" />
-                      Join Meeting
+                      {isJoining ? "Joining..." : "Join Meeting"}
                   </Button>
              </div>
             </div>

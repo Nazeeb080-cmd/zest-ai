@@ -1,19 +1,18 @@
 import { and, eq, not } from "drizzle-orm";
-import { MessageNewEvent, CallSessionEndedEvent, CallTranscriptionReadyEvent, CallSessionParticipantLeftEvent, CallRecordingReadyEvent, CallSessionStartedEvent } from "@stream-io/node-sdk";
+import { MessageNewEvent, CallSessionEndedEvent, CallTranscriptionReadyEvent, CallRecordingReadyEvent, CallSessionStartedEvent } from "@stream-io/node-sdk";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { agents, meetings } from "@/db/schema";
 import { streamVideo } from "@/lib/stream-video"
 import { inngest } from "@/inngest/client";
 import OpenAI from "openai";
-import { ChatCompletion, ChatCompletionMessageParam } from "openai/resources/index.mjs";
+import type { ChatCompletionMessageParam } from "openai/resources/index.mjs";
 import { GenerateAvatarUri } from "@/lib/avatar";
 import { streamChat } from "@/lib/stream-chat";
 
 
-const openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY
-})
+const openAiApiKey = process.env.OPENAI_API_KEY?.trim();
+const openai = openAiApiKey ? new OpenAI({ apiKey: openAiApiKey }) : null;
 function verifySignatureWithSDK(body: string, signature: string): boolean {
     return streamVideo.verifyWebhook(body, signature)
 }
@@ -54,7 +53,6 @@ export async function POST(req: NextRequest) {
             and(
                 eq(meetings.id, meetingId),
                 not(eq(meetings.status, "completed")),
-                not(eq(meetings.status, "active")),
                 not(eq(meetings.status, "cancelled")),
                 not(eq(meetings.status, "processing"))
             )
@@ -66,14 +64,6 @@ export async function POST(req: NextRequest) {
             })
         }
         console.log("✅ Meeting found:", existingMeeting.id, "status:", existingMeeting.status);
-
-
-        await db.update(meetings).set({
-            status: "active",
-            startAt: event.call.session?.started_at ? new Date(event.call.session.started_at) : new Date()
-        })
-            .where(eq(meetings.id, existingMeeting.id))
-        console.log("✅ Meeting status updated to active");
 
 
         const [existingAgent] = await db.select().from(agents)
@@ -88,6 +78,18 @@ export async function POST(req: NextRequest) {
         }
         console.log("✅ Agent found:", existingAgent.id, existingAgent.name);
 
+        // Reflect the live call even if the AI connection fails. Stream retries
+        // this webhook after a 502, and active meetings remain eligible so the
+        // agent connection can recover without ending the user's call.
+        await db.update(meetings).set({
+            status: "active",
+            startAt: event.call.session?.started_at ? new Date(event.call.session.started_at) : new Date()
+        }).where(eq(meetings.id, existingMeeting.id));
+
+        if (!openAiApiKey) {
+            return NextResponse.json({ error: "OpenAI is not configured" }, { status: 503 });
+        }
+
         const call = streamVideo.video.call("default", meetingId);
         const agentUserId = event.call.custom?.agentId;
         console.log("🤖 Agent user ID from custom:", agentUserId);
@@ -99,29 +101,48 @@ export async function POST(req: NextRequest) {
             console.log("🔗 Connecting OpenAI with agentUserId:", agentUserId);
             const realtimeClient = await streamVideo.video.connectOpenAi({
                 call,
-                openAiApiKey: process.env.OPENAI_API_KEY!,
-                agentUserId: agentUserId
-            })
-            console.log("✅ OpenAI connected successfully");
+                openAiApiKey,
+                agentUserId,
+                model: "gpt-realtime",
+            });
+            await realtimeClient.waitForSessionCreated();
+            console.log("✅ OpenAI Realtime GA session connected");
 
+            realtimeClient.on("realtime.event", (envelope) => {
+                const event = (envelope as {
+                    event?: { type?: string; error?: { code?: string; message?: string } };
+                }).event;
+                if (!event?.type) return;
+                if (event.type === "error") {
+                    console.error("OpenAI Realtime event error:", {
+                        code: event.error?.code,
+                        message: event.error?.message,
+                    });
+                } else if (["session.updated", "response.created", "response.done", "response.output_audio.done"].includes(event.type)) {
+                    console.log("OpenAI Realtime event:", event.type);
+                }
+            });
+
+            const assistantInstructions = [
+                existingAgent.instructions.trim(),
+                "Speak aloud. Begin this call with a short greeting, introduce yourself, and invite the participants to speak. Then listen and respond aloud to what they say.",
+            ].filter(Boolean).join("\n\n");
             realtimeClient.updateSession({
-                instructions: existingAgent.instructions
-            })
-            console.log("✅ Session instructions updated");
+                instructions: assistantInstructions,
+                output_modalities: ["audio"],
+                voice: "verse",
+                turn_detection: { type: "server_vad" },
+                input_audio_transcription: { model: "gpt-4o-mini-transcribe", language: "en" },
+            });
+            realtimeClient.sendUserMessageContent([
+                { type: "input_text", text: "The participants have just joined. Introduce yourself briefly and ask how you can help." },
+            ]);
+            console.log("✅ Spoken greeting requested; voice activity detection enabled");
+
         } catch (error) {
             console.error("❌ Error connecting OpenAI agent:", error);
+            return NextResponse.json({ error: "Failed to connect OpenAI assistant" }, { status: 502 });
         }
-    }
-    else if (eventType === "call.session_participant_left") {
-        const event = payload as CallSessionParticipantLeftEvent;
-        const meetingId = event.call_cid.split(":")[1];
-
-        if (!meetingId) {
-            return NextResponse.json({ error: "Missing meeting id" }, { status: 400 })
-        }
-
-        const call = streamVideo.video.call("default", meetingId)
-        await call.end();
     }
     else if (eventType === "call.session_ended") {
         const event = payload as CallSessionEndedEvent;
@@ -141,7 +162,7 @@ export async function POST(req: NextRequest) {
 
     else if (eventType === "call.transcription_ready") {
 
-        const event = payload as any;
+        const event = payload as CallTranscriptionReadyEvent;
         if (!event.call_transcription?.url) {
             return NextResponse.json({ error: "Missing transcription url" }, { status: 400 })
         }
@@ -164,7 +185,7 @@ export async function POST(req: NextRequest) {
         })
     }
     else if (eventType === "call.recording_ready") {
-        const event = payload as any;
+        const event = payload as CallRecordingReadyEvent;
         if (!event.call_recording?.url) {
             return NextResponse.json({ error: "Missing recording url" }, { status: 400 })
         }
@@ -176,69 +197,94 @@ export async function POST(req: NextRequest) {
     }
     else if (eventType === "message.new") {
         const event = payload as MessageNewEvent;
-        const userId = event.user?.id;
+        const userId = event.user?.id ?? event.message?.user?.id;
         const channelId = event.channel_id;
-        const text = event.message?.text;
+        const text = event.message?.text?.trim();
+        const incomingMessageId = event.message?.id;
         if (!userId || !channelId || !text) {
-            return NextResponse.json({ error: "Missing userId, channelId or text" }, { status: 400 })
+            return NextResponse.json({ error: "Missing userId, channelId or text" }, { status: 400 });
         }
-        const [existingMeeting] = await db.select().from(meetings).where(and(eq(meetings.id, channelId), eq(meetings.status, "completed")))
+
+        const [existingMeeting] = await db.select().from(meetings).where(
+            and(eq(meetings.id, channelId), eq(meetings.status, "completed"))
+        );
         if (!existingMeeting) {
-            return NextResponse.json({ error: "Meeting not found" }, { status: 404 })
+            return NextResponse.json({ error: "Meeting not found" }, { status: 404 });
         }
-        if (userId !== existingMeeting.agentId) {
-            const instructions = `
+
+        // Stream Video uses this stable ID for the meeting's AI participant.
+        const streamAgentUserId = `agent-${existingMeeting.id}`;
+        if (userId === streamAgentUserId) {
+            return NextResponse.json({ status: "ok" });
+        }
+        if (!openai) {
+            return NextResponse.json({ error: "OpenAI is not configured" }, { status: 503 });
+        }
+
+        const instructions = `
       You are an AI assistant helping the user revisit a recently completed meeting.
       Below is a summary of the meeting, generated from the transcript:
-      
+
       ${existingMeeting.summary}
-      
+
       The following are your original instructions from the live meeting assistant. Please continue to follow these behavioral guidelines as you assist the user:
-      
+
       ${existingMeeting.instructions}
-      
+
       The user may ask questions about the meeting, request clarifications, or ask for follow-up actions.
       Always base your responses on the meeting summary above.
-      
-      You also have access to the recent conversation history between you and the user. Use the context of previous messages to provide relevant, coherent, and helpful responses. If the user's question refers to something discussed earlier, make sure to take that into account and maintain continuity in the conversation.
-      
+
+      You also have access to the recent conversation history between you and the user. Use the context of previous messages to provide relevant, coherent, and helpful responses. If the user's question refers to something discussed earlier, make sure to take that into account and maintain continuity in your conversation.
+
       If the summary does not contain enough information to answer a question, politely let the user know.
-      
+
       Be concise, helpful, and focus on providing accurate information from the meeting and the ongoing conversation.
       `;
-            const channel = streamChat.channel("messaging", channelId)
-            await channel.watch();
-            const previousMessages = channel.state.messages.slice(-5).filter((msg) =>
-                msg.text?.trim() !== "").map<ChatCompletionMessageParam>((message) => ({
-                    role: message.user?.id === existingMeeting.agentId ? "assistant" : "user",
-                    content: message.text || ""
-                }))
-            const gptResponse = await openai.chat.completions.create({
-                messages: [
-                    { role: "system", content: instructions },
-                    ...previousMessages,
-                    { role: "user", content: text },
-                ],
-                model: 'gpt-4o',
-            })
-            const gptResponseText = gptResponse.choices[0].message.content
-            if (!gptResponseText) {
-                return NextResponse.json(
-                    { error: "No response from GPT" },
-                    { status: 400 }
-                )
-            }
-            const avatarUri = GenerateAvatarUri({
-                seed: existingMeeting.name,
-                variant: "botttsNeutral"
-            }).toString();
 
-            await streamChat.upsertUser({
-                id: existingMeeting.agentId,
-                name: existingMeeting.name,
-                image: avatarUri
-            })
+        const channel = streamChat.channel("messaging", channelId);
+        const channelState = await channel.watch();
+        const [meetingAgent] = await db.select({ name: agents.name }).from(agents)
+            .where(eq(agents.id, existingMeeting.agentId));
+        const avatarUri = GenerateAvatarUri({
+            seed: meetingAgent?.name ?? "Zest AI Assistant",
+            variant: "botttsNeutral"
+        }).toString();
+        await streamChat.upsertUser({
+            id: streamAgentUserId,
+            name: meetingAgent?.name ?? "Zest AI Assistant",
+            image: avatarUri
+        });
+
+        if (!channelState.members.some((member) => member.user_id === streamAgentUserId)) {
+            await channel.addMembers([streamAgentUserId]);
         }
+
+        // The webhook's incoming message is already in channel history; don't send it twice to GPT.
+        const previousMessages = channel.state.messages
+            .filter((message) => message.id !== incomingMessageId && message.text?.trim())
+            .slice(-5)
+            .map<ChatCompletionMessageParam>((message) => ({
+                role: message.user?.id === streamAgentUserId || message.user_id === streamAgentUserId
+                    ? "assistant"
+                    : "user",
+                content: message.text ?? ""
+            }));
+
+        const gptResponse = await openai.chat.completions.create({
+            messages: [
+                { role: "system", content: instructions },
+                ...previousMessages,
+                { role: "user", content: text },
+            ],
+            model: "gpt-4o",
+        });
+        const gptResponseText = gptResponse.choices[0]?.message.content?.trim();
+        if (!gptResponseText) {
+            return NextResponse.json({ error: "OpenAI returned an empty response" }, { status: 502 });
+        }
+
+        // Post the answer as the AI member so the active chat UI receives it in real time.
+        await channel.sendMessage({ text: gptResponseText, user_id: streamAgentUserId });
     }
     return NextResponse.json({ status: "ok" })
 

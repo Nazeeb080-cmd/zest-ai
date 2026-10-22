@@ -9,6 +9,7 @@ import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "
 import { zodResolver } from '@hookform/resolvers/zod';
 import GeneratedAvatar from '@/components/GeneratedAvatar';
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
@@ -29,7 +30,7 @@ const AgentsForm = ({ onSuccess, onCancel,initialValues }: Props) => {
         onSuccess: async() =>{
            await queryClient.invalidateQueries(trpc.agents.getMany.queryOptions({}));
             if(initialValues?.id){
-                trpc.agents.getOne.queryOptions({id:initialValues.id})
+                await queryClient.invalidateQueries(trpc.agents.getOne.queryOptions({id:initialValues.id}));
             }
             onSuccess?.();
         },
@@ -85,7 +86,7 @@ const AgentsForm = ({ onSuccess, onCancel,initialValues }: Props) => {
                         
                         <FormLabel>Name</FormLabel>
                         <FormControl>
-                            <Input {...field} placeholder='Mr. John' />
+                            <Input {...field} placeholder='e.g. Project Coordinator' autoComplete="off" />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -100,7 +101,12 @@ const AgentsForm = ({ onSuccess, onCancel,initialValues }: Props) => {
 
                         <FormLabel>Instructions</FormLabel>
                         <FormControl>
-                            <Input {...field} placeholder='Just write what you want to do with your agent' />
+                            <Textarea
+                                {...field}
+                                placeholder="Describe the agent’s role, tone, and how it should help during meetings."
+                                rows={5}
+                                className="min-h-32 resize-y leading-6"
+                            />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -108,12 +114,12 @@ const AgentsForm = ({ onSuccess, onCancel,initialValues }: Props) => {
             }}/>
             <div className='flex justify-between'>
                 {onCancel && (
-                    <Button variant={"outline"} className='text-white bg-red-500' disabled={isPending} type="button" onClick={onCancel}>
+                    <Button variant="outline" disabled={isPending} type="button" onClick={onCancel}>
                         Cancel
                     </Button>
                 )}
                 <Button disabled={isPending} type="submit">
-                    {isEdit?"Update":"Create"}
+                    {isPending ? "Saving..." : isEdit ? "Save changes" : "Create agent"}
                 </Button>
             </div>
         </form>

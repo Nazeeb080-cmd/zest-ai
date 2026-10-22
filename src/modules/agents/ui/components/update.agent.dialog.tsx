@@ -21,12 +21,12 @@ const UpdateAgentDialog = ({ open, onOpenChange,initialValues }: Props) => {
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className="pl-4 pr-4 pt-2 pb-4" title="New Agent">
+        <DrawerContent className="pl-4 pr-4 pt-2 pb-4" title="Edit agent">
           <DrawerHeader>
             <DrawerTitle className="font-bold text-medium">Edit agent</DrawerTitle>
-            <DrawerDescription className="text-muted-foreground">Edit your agent</DrawerDescription>
+            <DrawerDescription className="text-muted-foreground">Update the name or meeting instructions for this agent.</DrawerDescription>
           </DrawerHeader>
-          <AgentsForm onCancel={()=>onOpenChange(false)} onSuccess={()=>onOpenChange(false)}/>
+          <AgentsForm onCancel={()=>onOpenChange(false)} onSuccess={()=>onOpenChange(false)} initialValues={initialValues}/>
         </DrawerContent>
       </Drawer>
     );
@@ -35,8 +35,8 @@ const UpdateAgentDialog = ({ open, onOpenChange,initialValues }: Props) => {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-bold text-medium">New agent</DialogTitle>
-          <DialogDescription className="text-muted-foreground">Create a new agent</DialogDescription>
+          <DialogTitle className="font-bold text-medium">Edit agent</DialogTitle>
+          <DialogDescription className="text-muted-foreground">Update the name or meeting instructions for this agent.</DialogDescription>
         </DialogHeader>
         <AgentsForm onCancel={()=>onOpenChange(false)} onSuccess={()=>onOpenChange(false)} initialValues={initialValues}/>
       </DialogContent>

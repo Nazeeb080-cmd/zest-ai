@@ -24,11 +24,12 @@ import NewAgentDialog from '@/modules/agents/ui/components/NewAgentDialog';
 interface Props{
 onSuccess?:(id:string)=>void;
 onCancel?:()=>void;
-initialValues?:MeetingGetOne
+initialValues?:MeetingGetOne;
+initialAgentId?: string;
 }
 
 
-const MeetingForm = ({ onSuccess, onCancel,initialValues }: Props) => {
+const MeetingForm = ({ onSuccess, onCancel, initialValues, initialAgentId }: Props) => {
 
     const [openNewAgentDialog, setOpenNewAgentDialog] = useState(false)
     const trpc=useTRPC();
@@ -74,7 +75,7 @@ const MeetingForm = ({ onSuccess, onCancel,initialValues }: Props) => {
        defaultValues:{
         name:initialValues?.name ?? "",
         instructions:initialValues?.instructions ?? "",
-        agentId:initialValues?.agentId ?? ""
+        agentId:initialValues?.agentId ?? initialAgentId ?? ""
        },
     });
     const isEdit=!!initialValues?.id;
